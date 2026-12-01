@@ -10,12 +10,12 @@ Type of data considered:
 
 - Paired end sequencing
 
+
 <figure>
   <p align="center">
   <img src="doc/meta-workflow.excalidraw.png" alt="Meta-workflow flowchart" />
-  <figcaption>Schematic flowchart</figcaption>
 </figure>
-
+*Schematic flowchart*
 
 ## Overview of the steps
 
