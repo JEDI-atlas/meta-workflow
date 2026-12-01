@@ -2,18 +2,19 @@
 
 # Introduction
 
-This workflow helps analysing a large volume of metabarcoding data from different studies. The goal is to put together metabarcoding data from various environments that share a similer primer. The unit of analysis is the study, where a study corresponds to one or more publicly available datasets linked to scientific publications. In parallel of the workflow, we manually check the studies to see if they meet certain criteria. This workflow is linked to the [metadata workflow](https://github.com/li0ni0/jedi_metadata) developped to gather metadata on the studies. The metadata downloaded from public databases and can be manually curated.
+This workflow helps analysing a large volume of metabarcoding data from different studies. The goal is to put together metabarcoding data coming from various environments but sharing a similer primer. The unit of analysis is the study, where a study corresponds to one or more publicly available datasets linked to a scientific publication. In parallel of the workflow, we manually check the studies to see if they meet certain criteria. This workflow is linked to the [metadata workflow](https://github.com/li0ni0/jedi_metadata) developped to gather metadata on the studies. The metadata are downloaded from public databases and can be manually curated.
 
 Type of data considered:  
 
-- For this first version, the DNA must be amplified with the universal primers (5'-GTGYCAGCMGCCGCGGTAA-3' and 926R (5'-CCGYCAATTYMTTTRAGTTT-3')  [(Parada, Needham, & Fuhrman, 2016)](https://pubmed.ncbi.nlm.nih.gov/26271760/), targeting the V4-V5 region of the small subunit rRNA gene and which allows the amplification of 16S rRNA (_Bacteria, Archaea_) as well as 18S rRNA (_Eukaryota_).  
+- For this first version, the DNA must be amplified with the universal primers 515F-Y (5'-GTGYCAGCMGCCGCGGTAA) and 926R (5'-CCGYCAATTYMTTTRAGTTT) [(Parada, Needham, & Fuhrman, 2016)](https://pubmed.ncbi.nlm.nih.gov/26271760/), targeting the V4-V5 region of the small subunit rRNA gene and which allows the amplification of 16S rRNA (_Bacteria, Archaea_) as well as 18S rRNA (_Eukaryota_).  
 
-- paired end sequencing
+- Paired end sequencing
 
-
-
-![Meta-workflow flowchart](doc/meta-workflow.excalidraw.png)
-_Schematic flowchart_
+<figure>
+  <p align="center">
+  <img src="doc/meta-workflow.excalidraw.png" alt="Meta-workflow flowchart" />
+  <figcaption>Schematic flowchart</figcaption>
+</figure>
 
 
 ## Overview of the steps
@@ -31,20 +32,19 @@ _Schematic flowchart_
 4. Formatted, reproducible archive for each study and one for all the studies aggregated together.  
 
 
-In the same study, the runs can have differences that constrains us to analyse them separatly in ampliseq. Different **groups** are made inside a study for this purpose.   
+In the same study, the runs can have differences that constrains us to analyse them separatly in ampliseq. Different **groups** are made inside of a study for this purpose.   
 
-When different sequencing technologies are used in a study, one group is made for each of them. Indeed, some produces binned quality scores. We want to indicate the binned quality scores in ampliseq parameters because dada2 needs them to calculate its error model.
+When different sequencing technologies are used in a study, one group is made for each of them. Indeed, some produces binned quality scores. We want to indicate the binned quality scores in ampliseq parameters because DADA2 needs them to calculate its error model.
 (If other groups are needed for different reasons, they must be made manually.)  
-The workflow creates one parameter file per group but they need to be modified manually.  
+There is one parameter file per group but they need to be modified manually if needed.  
 
-The outputs of the groups of a same study are then put together to have one output per study.  
-Thus, the groups run separately but must be comparable.  
+The outputs of the groups are aggregated to have one output per study. Thus, the groups run separately but must be comparable.  
 
 
 ## Usage
 
 ```
-sbatch main.sh
+sbatch main.sh -c "yes"
 ```
 
 ```
@@ -169,9 +169,9 @@ How to run the pipeline from scratch ?
 
 In the ABIMS cluster:  
 
-- Clone the github repository
-- Download the metadata you want to analyse from the [metadata repository](https://github.com/JEDI-atlas/jedi_metadata) (or run it first on new studies). These metadata must be placed in a folder "input", so that the structure is as described in the **Inputs** section.  
-- Run the command line __sbatch main.sh__
+- Clone the meta-workflow github repository
+- Get the metadata you want to analyse from the [JEDI-metadata repository](https://github.com/JEDI-atlas/jedi_metadata) (or run it first on new studies). These metadata must be placed in a folder "input", so that the structure is as described in the **Inputs** section.  
+- Run the command line ```sbatch main.sh```  
 
 
 
@@ -189,9 +189,16 @@ This workflow uses:
 
 ### nf-core  
 
+**Universal primers**  
+Parada AE, Needham DM, Fuhrman JA. Every base matters: assessing small subunit rRNA primers for marine microbiomes with mock communities, time series and global field samples. Environ Microbiol. 2016 May;18(5):1403-14. doi: 10.1111/1462-2920.13023. Epub 2015 Oct 14. PMID: 26271760.  
+
 **The nf-core framework for community-curated bioinformatics pipelines.**  
 Philip Ewels, Alexander Peltzer, Sven Fillinger, Harshil Patel, Johannes Alneberg, Andreas Wilm, Maxime Ulysse Garcia, Paolo Di Tommaso & Sven Nahnsen.  
 Nat Biotechnol. 2020 Feb 13. doi: 10.1038/s41587-020-0439-x.  
+
+
+**JEDI-metadata**  
+https://github.com/JEDI-atlas/jedi_metadata  
 
 **nf-core fetchngs**   
 doi: 10.5281/zenodo.5070524  
@@ -203,11 +210,3 @@ doi: 10.5281/zenodo.1493841
 **Interpretations of Environmental Microbial Community Studies Are Biased by the Selected 16S rRNA (Gene) Amplicon Sequencing Pipeline**  
 Daniel Straub, Nia Blackwell, Adrian Langarica-Fuentes, Alexander Peltzer, Sven Nahnsen, Sara Kleindienst  
 Frontiers in Microbiology 2020, 11:2652 doi: 10.3389/fmicb.2020.550420.  
-
-**The nf-core framework for community-curated bioinformatics pipelines.**  
-Philip Ewels, Alexander Peltzer, Sven Fillinger, Harshil Patel, Johannes Alneberg, Andreas Wilm, Maxime Ulysse Garcia, Paolo Di Tommaso & Sven Nahnsen.  
-Nat Biotechnol. 2020 Feb 13. doi: 10.1038/s41587-020-0439-x.  
-
-**Universal primers**  
-Parada AE, Needham DM, Fuhrman JA. Every base matters: assessing small subunit rRNA primers for marine microbiomes with mock communities, time series and global field samples. Environ Microbiol. 2016 May;18(5):1403-14. doi: 10.1111/1462-2920.13023. Epub 2015 Oct 14. PMID: 26271760.
-
