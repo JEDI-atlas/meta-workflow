@@ -60,11 +60,11 @@ studies_names <- str_remove_all(taxo_files_pr2, "^output/ampliseq/|/dada2.+") |>
   
 pr2_taxonomic_tables <- taxo_files_pr2 |>  
   set_names(str_c("pr2_", studies_names)) |> 
-  map(read_tsv)
+  map(read_tsv, show_col_types = FALSE)
   
 silva_taxonomic_tables <- taxo_files_silva |>  
   set_names(str_c("silva_", studies_names)) |> 
-  map(read_tsv)
+  map(read_tsv, show_col_types = FALSE)
   
 
 

@@ -39,7 +39,7 @@ do
   case $OPTION in
   h)
     Help
-    Usage
+    usage
     exit 0
     ;;
   a) #Added studies list to run only these
@@ -49,7 +49,7 @@ do
     conflicts=$OPTARG
     ;;
   \?)
-    echo "Invalid option: -$OPTARG"
+    echo "Invalid option: -$OPTARG."
     usage
     exit 1
     ;;
@@ -108,7 +108,7 @@ while IFS= read -r study; do
 
   for ((i = 1; i <= nb_group; i++)); do
     awk -v gr="$i" -F '\t' '
-    $14 ~ gr { print $4 }' "input/${study}/ena_run_metadata_group.tsv" > "input/${study}/samplesheet_G${i}.tsv"
+    $14 ~ gr { print $4 }' "input/${study}/ena_run_metadata.tsv" > "input/${study}/samplesheet_G${i}.tsv"
   done 
 
 done < $add_studies
@@ -143,15 +143,15 @@ fi
 
 
 ########################################################
-# Regroup the (eventual) groups of the studies
+# Make the output files
 ########################################################
 
-sbatch --wait scripts/regroup.sh ${add_studies}
+if [[ ! -f "tmp/resume_fetchngs.tsv" && ! -f "tmp/resume_ampliseq.tsv" ]]; then
 
+  # Regroup the (eventual) groups of the studies
+  sbatch --wait scripts/regroup.sh ${add_studies}
 
-########################################################
-# Aggregate ampliseq outputs per studies
-########################################################
+  # Aggregate ampliseq outputs per studies
+  sbatch scripts/aggregate_outputs.sh
 
-sbatch scripts/aggregate_outputs.sh
-
+fi
