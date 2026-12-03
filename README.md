@@ -15,7 +15,7 @@ Type of data considered:
   <p align="center">
   <img src="doc/meta-workflow.excalidraw.png" alt="Meta-workflow flowchart" />
 </figure>
-*Schematic flowchart*
+_Schematic flowchart_
 
 ## Overview of the steps
 
