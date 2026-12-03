@@ -53,8 +53,9 @@ while IFS= read -r study; do
         if [[ $status == "ERR" ]] && echo "$last_line" | grep -q "${study}"; then
 
           RUN_NAME=$(echo "${last_line}" | cut -f3)
-          echo "ampliseq run on the group ${i} of the study ${study} failed. It will be resumed -resume ${RUN_NAME} (run name)."
           echo -e "${study}\t${RUN_NAME}\t${i}" >> tmp/resume_ampliseq.tsv
+          echo "ampliseq run on the study ${study} group ${i} failed. It will be resumed -resume ${RUN_NAME} (run name)."
+          echo "Check ampliseq pipeline report and correct issues if needed."
 
         fi
 

@@ -37,7 +37,8 @@
 
 # Export option ----
 args <- commandArgs(trailingOnly = TRUE)
-export <- args[1] #to export tables with pr2, silva and consensus taxo and/or domain conflicts tables
+add_studies <- args[1]
+conflicts <- args[2] #to export domain conflicts tables or not
 
 
 # Libraries and functions ----  
@@ -48,16 +49,23 @@ library(stringr)
 source("scripts/functions_taxo.R")
   
 
-
 ## Read files ----
-studies_list <- readLines("tmp/studies_list.txt")
-  
+
+#add_studies="tmp/one_study.txt"
+
 taxo_files_pr2 <- list.files(path="output/ampliseq", pattern="^ASV_tax.pr2", recursive=TRUE, full.names=TRUE)
 taxo_files_silva <- list.files(path="output/ampliseq", pattern="^ASV_tax.silva", recursive=TRUE, full.names=TRUE)
-  
+
+
+if (add_studies != "tmp/studies_list.txt"){
+  studies_match <- str_c(readLines(add_studies), collapse = "|")
+  taxo_files_pr2 <- str_subset(taxo_files_pr2, studies_match)
+  taxo_files_silva <- str_subset(taxo_files_silva, studies_match)
+}
+
 studies_names <- str_remove_all(taxo_files_pr2, "^output/ampliseq/|/dada2.+") |> 
   str_replace("/Group_", "_G")
-  
+
 pr2_taxonomic_tables <- taxo_files_pr2 |>  
   set_names(str_c("pr2_", studies_names)) |> 
   map(read_tsv, show_col_types = FALSE)
@@ -68,13 +76,13 @@ silva_taxonomic_tables <- taxo_files_silva |>
   
 
 
-## Make consensus taxnomy ----
-  
+## Make consensus taxonomy ----
+
 # Formatted tables for each projects for silva and pr2
 pr2_taxonomic_tables <- map(pr2_taxonomic_tables, format_taxo_table_pr2)
 silva_taxonomic_tables <- map(silva_taxonomic_tables, format_taxo_table_silva)
   
-  
+
 # Table with both pr2 and silva complete taxonomies
 pr2_silva_consensus <-  map2(.x= pr2_taxonomic_tables, 
                              .y= silva_taxonomic_tables,
@@ -98,15 +106,20 @@ binded_tables <- bind_rows(pr2_silva_consensus, .id="Studies") |>
 
 # Aggregate the groups of the studies to have one file per study
 # Extract the studies names with their group multiplicity and row-bind the groups
-prefixes <- unique(sub("_G\\d+$", "", names(pr2_silva_consensus)))
+prefixes <- sub("_G\\d+$", "", names(pr2_silva_consensus))
 pr2_silva_consensus <- split(pr2_silva_consensus, prefixes) |> 
   map(bind_rows)
-  
+
+# Make a consensus between thge taxonomies of the ASVs repeated present in more then one group for the same study
+pr2_silva_consensus <- map(pr2_silva_consensus, manage_repeated_ASV) |> 
+  map(~ select(.x, ASV_ID,	pr2_dada2_taxonomy,	pr2_dada2_confidence,	pr2_dada2_allConfidences,
+                silva_dada2_taxonomy, silva_dada2_confidence,	silva_dada2_allConfidences,
+                consensus_dada2_taxonomy,	consensus_dada2_confidence,	consensus_db))
 
 
 #Export the tables to output/final_files/per_study
 
-# Export the consensus taxonomy per study
+## Export the consensus taxonomy per study
 walk2(.x=pr2_silva_consensus,
       .y=prefixes,
       .f= ~ write_tsv(.x,
@@ -114,7 +127,7 @@ walk2(.x=pr2_silva_consensus,
                                  "taxonomy.tsv"), append=FALSE)
       )
 
-if (export=="yes"){  
+if (conflicts=="yes"){  
   ## Export the domain conflicts
   domain_conflicts_per_study <- map(pr2_silva_consensus, domain_conflict)
   
@@ -151,48 +164,10 @@ if (export=="yes"){
 # When an ASV has different taxonomies in different studies, we keep the shortest one.
 # We expect small differences bc they are due to non exact reproducibility in dada2
 
-# binded_tables made before regrouping  
-  
-# Vector of all duplicated ASVs
-dup <- unique(binded_tables$ASV_ID[duplicated(binded_tables$ASV_ID)])
-  
-# Add columns of booleans
-#  duplicate: indicates whether the ASV is present in more than one project (TRUE) or unique to a project (FALSE)
-#  same_consensus_taxo: FALSE if difference between the pr2 and silva consensus taxo of the same ASV
-#  same_consensus_confidence: FALSE if difference between pr2 and silva consensus confidence of the same ASV
-  
-binded_tables <- binded_tables |>
-  mutate(duplicate = ifelse(ASV_ID %in% dup, "TRUE", "FALSE" )) |>
-  mutate(same_consensus_taxo = n_distinct(
-    ASV_ID, consensus_dada2_taxonomy) == 1, .by = "ASV_ID") |> 
-  mutate(same_consensus_confidence = n_distinct(
-    ASV_ID, consensus_dada2_confidence) == 1, .by = "ASV_ID") |> 
-  distinct()
-  
-  
-# Different consensus taxonomies, keep the shortest one ---
-taxo_conflicts_solved <- binded_tables |> 
-  filter(same_consensus_taxo=="FALSE") |> 
-  mutate(nb_NA = str_count(consensus_dada2_taxonomy, "NA")) |> 
-  group_by(ASV_ID) |> 
-  slice_max(nb_NA, with_ties = FALSE) |> 
-  select(! nb_NA)
-  
-# Same consensus taxo but different confidences, keep the smallest confidence ----
-confidence_conflicts_solved <- binded_tables |> 
-  filter(same_consensus_taxo=="TRUE" & same_consensus_confidence=="FALSE") |> 
-  group_by(ASV_ID) |> 
-  slice_min(consensus_dada2_confidence)
-  
-  
-duplicate_without_conflict <- binded_tables |> 
-  filter(duplicate=="TRUE" & same_consensus_taxo=="TRUE" & same_consensus_confidence=="TRUE")
-  
-not_duplicated <- filter(binded_tables, duplicate=="FALSE")
-  
+# binded_tables was made before regrouping  
+
 # Taxonomy table with the consensus taxonomy for all the projects
-aggregated_consensus_taxonomy <- rbind(not_duplicated, confidence_conflicts_solved,
-                                  taxo_conflicts_solved, duplicate_without_conflict) |> 
+aggregated_consensus_taxonomy <- manage_repeated_ASV(binded_tables) |> 
   select(ASV_ID, Studies, consensus_dada2_taxonomy, 
           consensus_dada2_confidence, consensus_db)
   

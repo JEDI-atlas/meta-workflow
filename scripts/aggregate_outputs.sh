@@ -63,4 +63,4 @@ cp ./output/metaworkflow_params.yaml ${out_dir}/metaworkflow_params.yaml
 ########################################################
 # Traceability - bioproject(s), study ID, link(s) to manuscript(s)
 ########################################################
-cp ./input/studies_traceability.tsv ${out_dir}/traceability.tsv
+cp ./input/studies_info.tsv ${out_dir}/traceability.tsv

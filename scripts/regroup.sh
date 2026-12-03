@@ -21,7 +21,7 @@
 # domain_conflicts.tsv
 #
 #
-# Aggregted consensus taxonomy is also created by consensus_taxo.R in this script, see aggregate_outputs.sh
+# The aggregated consensus taxonomy is also created by consensus_taxo.R in this script, see aggregate_outputs.sh
 #
 ############################################################################################
 
@@ -42,11 +42,11 @@ if [ ! -f "output/metaworkflow_params.yaml" ]; then
     VERSION=$(git describe --always --long | cut -d '-' -f1) #Shows the nearest tag, the number of commits since the tag, and the abbreviated commit hash.
 
     echo "# Metaworkflow info" \
-        > output/aggregted/metaworkflow_params.yaml
+        > output/metaworkflow_params.yaml
     echo -e "\n#Versions\nmetaworkflow_version: ${VERSION}
-    git_commit_hash: ${COMMIT_HASH}
+    git_commit_hash: ${COMMIT_HASH}\n
     fetchngs_version: ${fetchngs_version}
-    ampliseq_version: ${ampliseq_version}\n" \
+    ampliseq_version: ${ampliseq_version}" \
         >> output/metaworkflow_params.yaml
 
 fi
@@ -60,7 +60,7 @@ while IFS= read -r study; do
 
     # Traceability
     echo -e "Study_ID\tData_accession\tManuscript\tNotes" > ${OUT}/traceability.tsv
-    grep ${study} ./input/studies_traceability.tsv >> ${OUT}/traceability.tsv
+    grep ${study} ./input/studies_info.tsv >> ${OUT}/traceability.tsv
 
     nb_group=$(ls input/${study}/samplesheet* | wc -l)
 
@@ -207,7 +207,7 @@ module load r/4.5.2
 
 sbatch \
     --mem 20GB \
-    --wrap="Rscript scripts/consensus_taxo.R $conflicts"
+    --wrap="Rscript scripts/consensus_taxo.R $add_studies $conflicts"
 
 
 # Clean

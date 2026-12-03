@@ -1,6 +1,6 @@
 # Meta-workflow
 
-# Introduction
+## Introduction
 
 This workflow helps analysing a large volume of metabarcoding data from different studies. The goal is to put together metabarcoding data coming from various environments but sharing a similer primer. The unit of analysis is the study, where a study corresponds to one or more publicly available datasets linked to a scientific publication. In parallel of the workflow, we manually check the studies to see if they meet certain criteria. This workflow is linked to the [metadata workflow](https://github.com/li0ni0/jedi_metadata) developped to gather metadata on the studies. The metadata are downloaded from public databases and can be manually curated.
 
@@ -74,7 +74,7 @@ To place in the folder **input**:
 - **params_fetchngs.yaml**:
   Parameters file for fetchngs
   
-- **studies_traceability.tsv**:  
+- **studies_info.tsv**:  
   Columns:
   - Study_ID
   - Data_accession: bioproject(s) of the study
@@ -163,7 +163,7 @@ The same tables as listed above, except:
 
 
 
-# How to run ?
+## How to run ?
 
 How to run the pipeline from scratch ?
 
@@ -175,7 +175,7 @@ In the ABIMS cluster:
 
 
 
-# Dependencies
+## Dependencies
 
 This workflow uses:  
 

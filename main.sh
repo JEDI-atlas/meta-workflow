@@ -5,24 +5,24 @@
 ############################################################
 Help() {
   # Display Help
-  echo "Help for the pipeline running fetchngs and ampliseq"
-  echo -e "Options:\n"
+  echo "Help for the meta-workflow"
+  echo -e "\nOptions:\n"
   echo -e "-h        Print this Help.\n"
   echo -e "-a        Path to a file listing the studies you want to analyse (one per line).
-          The study ID needs to include a dash '-', 'AZER-1' for instance.
           If there are other studies, they will be ignored
           even if their outputs have been deleted from the working directory but not their input.
-          Can be used when you have already successfully ran the workflow/ampliseq on some studies and deleted their outputs
+          Can be used when you have already successfully ran the workflow on some studies and deleted their outputs
           than added some studies you also want to run (without running the other ones again).\n"
-  echo -e "-c        Use -c "yes" if you want to export the tables of domain conflicts (domain_conflicts.tsv) for every study. Default is no.\n"
+  echo -e "-c        Use -c \"yes\" if you want to export the tables of domain conflicts (domain_conflicts.tsv) for every study. Default is \"no\".\n"
 }
 
 
 ############################################################
 # Usage function
 ############################################################
-usage() {
-  echo "Usage: $0 -a <"add_new_studies.txt"> -c <"yes"> [-h for help]"
+Usage() {
+  echo -e "Usage:\n sbatch $0 -a \"add_new_studies.txt\" -c \"yes\" "
+  echo -e "\nTo print the help section:\n bash $0 -h"
 }
 
 
@@ -39,7 +39,7 @@ do
   case $OPTION in
   h)
     Help
-    usage
+    Usage
     exit 0
     ;;
   a) #Added studies list to run only these
@@ -50,12 +50,12 @@ do
     ;;
   \?)
     echo "Invalid option: -$OPTARG."
-    usage
+    Usage
     exit 1
     ;;
   :)
   	echo "Option -$OPTARG requires an argument."
-    usage
+    Usage
     exit 1
     ;;
   esac
@@ -125,7 +125,7 @@ sbatch --wait scripts/run_fetchngs.sh ${add_studies}
 FILE=tmp/resume_fetchngs.tsv
 
 if [[ -f "$FILE" &&  $(wc -l < "$FILE") -gt 0 ]]; then
-  sbatch scripts/resume_fetchngs.sh 
+  sbatch --wait scripts/resume_fetchngs.sh 
 fi
 
 ########################################################
@@ -135,7 +135,7 @@ fi
 sbatch  --wait scripts/run_ampliseq.sh ${add_studies}
 
 #Re-run ampliseq with option -resume for projects that had en error 
-FILE=tmp/resume_ampliseq.tsv
+FILE=./tmp/resume_ampliseq.tsv
 
 if [[ -f "$FILE" &&  $(wc -l < "$FILE") -gt 0 ]]; then
   sbatch --wait scripts/resume_ampliseq.sh
@@ -146,12 +146,10 @@ fi
 # Make the output files
 ########################################################
 
+# Regroup the (eventual) groups of the studies
+sbatch --wait scripts/regroup.sh ${add_studies}
+
+# Aggregate outputs per studies
 if [[ ! -f "tmp/resume_fetchngs.tsv" && ! -f "tmp/resume_ampliseq.tsv" ]]; then
-
-  # Regroup the (eventual) groups of the studies
-  sbatch --wait scripts/regroup.sh ${add_studies}
-
-  # Aggregate ampliseq outputs per studies
   sbatch scripts/aggregate_outputs.sh
-
 fi
