@@ -11,7 +11,7 @@ Type of data considered:
 - Paired end sequencing
 
 ![Meta-workflow flowchart](doc/meta-workflow.excalidraw.png)  
- 
+Schematic representation of the meta-workflow  
 
 ## Overview of the steps
 
@@ -24,8 +24,9 @@ Type of data considered:
     - [DADA2](https://benjjneb.github.io/dada2/index.html) (Divisive Amplicon Denoising Algorithm 2):
         - Amplicon Sequence Variants (ASVs) inferring  
         - Taxonomical classification (reference databases: [PR2](https://pr2-database.org/) and [SILVA](https://www.arb-silva.de/))  
-3. Consensus taxonomy between PR2 and SILVA  
-4. Formatted, reproducible archive for each study and one for all the studies aggregated together.  
+3. Consensus taxonomy between assignations on PR2 and SILVA  
+4. Consensus taxonomy if differences between groups or studies (for ASVs present in more than one group/study).  
+5. Formatted, reproducible archive for each study and one for all the studies aggregated together.  
 
 
 In the same study, the runs can have differences that constrains us to analyse them separatly in ampliseq. Different **groups** are made inside of a study for this purpose.   
@@ -103,14 +104,14 @@ Outputs per study, in **output/final_files/per_study\<study_ID\>**:
 - **sequences.fasta**:   
     Contains the ASVs IDs and sequences of all the projects   
 
-- [**counts.tsv**](https://nf-co.re/ampliseq/3.1.0/docs/output/#summary-tables):   
-    "ASV counts in long format (asv_id, sample, count), zero-count rows dropped. Sourced from DADA2’s raw output, before clustering and any post-processing filters below"   
+- **counts.tsv**:   
+    "ASV counts in long format (asv_id, sample, count), zero-count rows dropped. Sourced from DADA2’s raw output, before clustering and any post-processing filters below" (see nf-core ampliseq doc [here](https://nf-co.re/ampliseq/3.1.0/docs/output/#summary-tables))  
 
-- [**overall_summary.tsv**](https://nf-co.re/ampliseq/3.1.0/docs/output/#pipeline-information):  
+- **overall_summary.tsv**:  
     most_freq_mean_phred_score: 
     Mean sample quality metric: most frequently observed Phred quality across bases (mean for reads 1 and 2) 
     other columns:
-    "how many reads per sample passed each pipeline step in which a loss can occur" (see nf-core ampliseq doc)
+    "how many reads per sample passed each pipeline step in which a loss can occur" (see nf-core ampliseq doc [here](https://nf-co.re/ampliseq/3.1.0/docs/output/#pipeline-information))  
 
 - **params_ampliseq_Gi.yaml**:  
     Ampliseq parameters, with as many files as groups because they can have different parameters  
@@ -127,14 +128,15 @@ Outputs per study, in **output/final_files/per_study\<study_ID\>**:
     - consensus_db: "pr2", "silva" or "-" depending on the consensus taxonomy chosen  
 
   **Rules of the consensus taxonomy**:  
-    pr2 is consensus when the ASV is assigned to _Eukaryota_  
-    silva is consensus for _Bacteria_ and _Archaea_  
-    silva _Mitochondria_ are assigned _Eukaryota:mito_ (consensus_db: "-")  
-    silva _Chloroplast_  are assigned _conflict_  (consensus_db: "-")  
-
+    PR2 is consensus when the ASV is assigned to _Eukaryota_ by PR2   
+    SILVA _Mitochondria_ are assigned _Eukaryota:mito_ (consensus_db: "-")  
+    SILVA _Eukaryota_ and _Chloroplast_  are assigned _conflict_  (consensus_db: "-")  
+    SILVA is consensus the ASV is assigned to _Bacteria_ and _Archaea_ by SILVA  
+    Others are unassigned or NA.  
+    The cases are evaluated in that order, making some bias towards eukaryotes.   
 
 - **domain_conflicts.tsv**:  
-  Lists the ASVs for which PR2 and SILVA led to different domain assignation with dada2.
+  Lists the ASVs for which PR2 and SILVA led to different domain assignation with DADA2.
     - ASV_ID                         
     - pr2_dada2_taxonomy_domain 	
     - silva_dada2_taxonomy_domain 	
@@ -152,7 +154,7 @@ The same tables as listed above, except:
   - Studies: column listing all the studies groups where the ASV is found
   - consensus_taxo: consensus of all the consensus taxonomy for the ASV (shortest)
   - consensus_conf: consensus of all the consensus confidences for the ASV (smallest)
-  - consensus_db: corresponding to the consensus taxonomy kept (silva or pr2)
+  - consensus_db: corresponding to the consensus taxonomy kept (SILVA, PR2 or -)
 
     **Rules for the aggregated consensus taxonomy**:  
     When an ASV is present in more than one bio-project, there can be (small) differences in dada2 taxonomic assignation between projects due to "[an element of randomness in the naive Bayesian classifier method that comes from selecting the subsamples of the sequence over which boot strapping assignment is performed"](https://github.com/benjjneb/dada2/issues/1115) and which isn't fixed by setting a seed. Thus, when the taxonomies differ, the shortest one (i.e. with the fewest number of taxonomic level assigned) is kept as consensus over the projects. When the taxonomies are identical but the confidences differ, the smallest confidence value is kept.  
@@ -186,18 +188,19 @@ This workflow uses:
 
 ## References
 
-### nf-core  
-
 **Universal primers**  
 Parada AE, Needham DM, Fuhrman JA. Every base matters: assessing small subunit rRNA primers for marine microbiomes with mock communities, time series and global field samples. Environ Microbiol. 2016 May;18(5):1403-14. doi: 10.1111/1462-2920.13023. Epub 2015 Oct 14. PMID: 26271760.  
+
+**JEDI-metadata**  
+https://github.com/JEDI-atlas/jedi_metadata  
+
+
+### nf-core  
 
 **The nf-core framework for community-curated bioinformatics pipelines.**  
 Philip Ewels, Alexander Peltzer, Sven Fillinger, Harshil Patel, Johannes Alneberg, Andreas Wilm, Maxime Ulysse Garcia, Paolo Di Tommaso & Sven Nahnsen.  
 Nat Biotechnol. 2020 Feb 13. doi: 10.1038/s41587-020-0439-x.  
 
-
-**JEDI-metadata**  
-https://github.com/JEDI-atlas/jedi_metadata  
 
 **nf-core fetchngs**   
 doi: 10.5281/zenodo.5070524  
@@ -205,6 +208,7 @@ doi: 10.5281/zenodo.5070524
 
 **nf-core ampliseq**  
 doi: 10.5281/zenodo.1493841  
+
 
 **Interpretations of Environmental Microbial Community Studies Are Biased by the Selected 16S rRNA (Gene) Amplicon Sequencing Pipeline**  
 Daniel Straub, Nia Blackwell, Adrian Langarica-Fuentes, Alexander Peltzer, Sven Nahnsen, Sara Kleindienst  
