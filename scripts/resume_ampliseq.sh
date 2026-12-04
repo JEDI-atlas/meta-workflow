@@ -5,27 +5,52 @@
 #SBATCH --mem 5GB
 #SBATCH --output resume_ampliseq.out
 
+export TMPDIR="/shared/scratch/jedi_meta/"
+
 module load nextflow/26.04.4
 module load singularity
 
 
-while IFS= read -r line; do
-  
-  LINE=($line)
-  project=${LINE[0]}
+while IFS=$'\t' read -r -a LINE; do
+
+  STUDY=${LINE[0]}
   RUN_NAME=${LINE[1]}
+  GROUP=${LINE[2]}
 
-  nextflow run nf-core/ampliseq -r 3.0.0 \
-    -profile abims \
-    -params-file ./input/ampliseq/params_ampliseq.yaml \
-    --input ./output/fetchngs/${project}/samplesheet/samplesheet.csv \
-    --outdir ./output/ampliseq_2db/${project} \
-    -resume $RUN_NAME
-    #if successful, delete tmp/ampliseq_projectsTOresume.tsv corresponding line
-    if (( $(tail -n 1 .nextflow/history | cut -f4)=="OK" )) && tail -n 1 .nextflow/history | grep -q ${project}  ; then
-      RUN_NAME=$(tail -n 1 .nextflow/history | cut -f3)
-      echo "ampliseq resumed run on the project ${project} succeeded."
-      sed -i "/${RUN_NAME}/d" ./tmp/ampliseq_projectsTOresume.tsv
+  if grep -q "${STUDY}" $add_studies; then
+
+    INPUT_FILE=./output/fetchngs/${STUDY}/Group_${GROUP}/samplesheet/samplesheet.csv
+
+    nextflow run nf-core/ampliseq -r 3.0.0 \
+      -profile abims \
+      -c input/param.config \
+      -params-file ./input/${STUDY}/params_ampliseq_G${GROUP}.yaml \
+      --input ${INPUT_FILE} \
+      --outdir ./output/ampliseq/${STUDY}/Group_${GROUP} \
+      -resume ${RUN_NAME}
+
+    #if successful, delete tmp/resume_ampliseq.tsv corresponding line
+    last_line=$(tail -n 1 .nextflow/history)
+    status=$(echo "${last_line}" | cut -f4)
+
+    if [[ $status == "OK" ]] && echo "$last_line" | grep -q "${RUN_NAME}"; then
+
+      echo "ampliseq resumed run on the group ${GROUP} of the study ${STUDY} succeeded."
+      sed -i "/${RUN_NAME}/d" ./tmp/resume_ampliseq.tsv
+        
+    elif [[ $status == "ERR" ]] && echo "$last_line" | grep -q "${RUN_NAME}"; then
+
+      echo "ampliseq resumed run on the group ${GROUP} of the study ${STUDY} failed again."
+      sed -i "/${RUN_NAME}/d" ./tmp/resume_ampliseq.tsv
+
+      NEW_RUN_NAME=$(echo "${last_line}" | cut -f3)
+      echo -e "${STUDY}\t${NEW_RUN_NAME}\t${GROUP}" >> tmp/resume_ampliseq.tsv
+
+    else
+      echo "Unexpected status of the pipeline ampliseq for the group ${GROUP} of the study ${STUDY}, run name ${RUN_NAME}."
+      echo "Check tmp/resume_ampliseq.tsv file."
+
     fi
-done < tmp/ampliseq_projectsTOresume.tsv
+  fi
 
+done < tmp/resume_ampliseq.tsv

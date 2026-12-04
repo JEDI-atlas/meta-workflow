@@ -1,91 +1,178 @@
-#Make consensus taxonomy from pr2 and silva results
+# Make consensus taxonomy from dada2 assignation with pr2 and silva reference databases ----
+
+############################################################################################
+############################################################################################
+# This script is part of the jedi meta-workflow, it generates and exports taxonomic tables.
+# Usage: Rscript scripts/consensus_taxo.R <export_option>
+#
+# Input:
+# Reads in the output of ampliseq/dada2
+#
+# Outputs:
+# Its outputs are given for each study, regrouping its eventual groups, in output/<STUDY>.
+# If the consensus taxonomy is exported, the aggregated consensus taxonomy (taxonomy.tsv) will be as well. 
+# It is the aggregation of all the consensus taxonomies of all the studies.  
+#
+# Consensus
+# taxonomy.tsv:
+# dada2 assignated taxonomy: with pr2, silva and a consensus (either pr2 and silva depending on the ASV)
+# The consensus confidence refers to the most precise taxonomic level kept
+# rows: ASVs
+# columns: pr2, silva and consensus taxonomies and confidences, consensus database
+#
+# Domain conflicts
+# domain_conflicts.tsv
+# the conflicts on the domain level: ASVs for which pr2 and silva led to different assignation with dada2
+# rows: ASVs
+# columns: pr2 domain, silva domain (and the associated full taxonomy)
+#
+#
+# The export option (-e) allows to chose which tables will be exported
+# The arguments are either "consensus" (consensus table), "conflicts" (domain conflicts table) or "both" (both tables).
+# Default is "none" (the script doesn't run).
+############################################################################################
+############################################################################################
+
+#Generate the tables only if relevant export option
+
+# Export option ----
+args <- commandArgs(trailingOnly = TRUE)
+add_studies <- args[1]
+conflicts <- args[2] #to export domain conflicts tables or not
 
 
+# Libraries and functions ----  
 library(tidyverse)
 library(stringmagic)
 library(stringr)
 
 source("scripts/functions_taxo.R")
+  
 
-#Reference databases and their version as written in ampliseq/dada2 output
-refdbs <- c("pr2_5_1_0", "silva_138_2")
+## Read files ----
+
+#add_studies="tmp/one_study.txt"
+
+taxo_files_pr2 <- list.files(path="output/ampliseq", pattern="^ASV_tax.pr2", recursive=TRUE, full.names=TRUE)
+taxo_files_silva <- list.files(path="output/ampliseq", pattern="^ASV_tax.silva", recursive=TRUE, full.names=TRUE)
 
 
-# Read files ----
-projects_list <- readLines("tmp/projects_list.txt")
-
-#List of dada2 ASV taxonomy filenames (ampliseq/dada2 output)
-taxo_files=c()
-for (db in refdbs){
-  for (project in projects_list){
-    taxo_files <- c(taxo_files, paste0("output/ampliseq_2db/", project, "/dada2/ASV_tax.", db, ".tsv")) 
-  }
+if (add_studies != "tmp/studies_list.txt"){
+  studies_match <- str_c(readLines(add_studies), collapse = "|")
+  taxo_files_pr2 <- str_subset(taxo_files_pr2, studies_match)
+  taxo_files_silva <- str_subset(taxo_files_silva, studies_match)
 }
-rm(project)
-rm(db)
 
-taxo_files_pr2 <- string_get(taxo_files, "pr2")
-taxo_files_silva <- string_get(taxo_files, "silva")
-
-
-taxo_names <- taxo_files %>% 
-  map_chr(~ { project <- str_split(.x, "/")[[1]][3] 
-    refdb <- ifelse(str_detect(.x, "pr2"), "pr2", "silva")
-    paste0(refdb, "_", project)
-  })
-
-taxo_names_pr2 <- string_get(taxo_names, "pr2")
-taxo_names_silva <- string_get(taxo_names, "silva")
-
+studies_names <- str_remove_all(taxo_files_pr2, "^output/ampliseq/|/dada2.+") |> 
+  str_replace("/Group_", "_G")
 
 pr2_taxonomic_tables <- taxo_files_pr2 |>  
-  set_names(taxo_names_pr2) |> 
-  map(read_tsv)
-
+  set_names(str_c("pr2_", studies_names)) |> 
+  map(read_tsv, show_col_types = FALSE)
+  
 silva_taxonomic_tables <- taxo_files_silva |>  
-  set_names(taxo_names_silva) |> 
-  map(read_tsv)
+  set_names(str_c("silva_", studies_names)) |> 
+  map(read_tsv, show_col_types = FALSE)
+  
 
 
-#Handle the confidence scores ----
-#For silva, cut confidence string so we have as many confidence score as we have taxonomic levels
-#(silva repeats last value instead of giving values below 0.5, we replace the repeats by NA)
-taxo_ranks <- c("Domain", "Phylum", "Class", "Order", "Family", "Genus", "Species")
-silva_taxonomic_tables <- map(silva_taxonomic_tables, .f=manage_silva_confidences, taxo_ranks)
+## Make consensus taxonomy ----
+
+# Formatted tables for each projects for silva and pr2
+pr2_taxonomic_tables <- map(pr2_taxonomic_tables, format_taxo_table_pr2)
+silva_taxonomic_tables <- map(silva_taxonomic_tables, format_taxo_table_silva)
+  
+
+# Table with both pr2 and silva complete taxonomies
+pr2_silva_consensus <-  map2(.x= pr2_taxonomic_tables, 
+                             .y= silva_taxonomic_tables,
+                             .f= ~ full_join(.x, .y, by="ASV_ID")) |>
+                        set_names(studies_names)
+  
+# Add the consensus taxonomy on the joined taxonomic tables
+pr2_silva_consensus <- map(pr2_silva_consensus, .f=make_consensus_taxo)
+
+#############################################
+# Make the table aggregated with all the studies before merging the groups together to keep the info
+
+# Transform the list of tables in one big table (with repetition)
+binded_tables <- bind_rows(pr2_silva_consensus, .id="Studies") |> 
+  select(ASV_ID, Studies, consensus_dada2_taxonomy, consensus_dada2_confidence, consensus_db) |>
+  group_by(ASV_ID) |> 
+  mutate(Studies = str_c(Studies, collapse="-")) |> 
+  ungroup()
+
+#############################################
+
+# Aggregate the groups of the studies to have one file per study
+# Extract the studies names with their group multiplicity and row-bind the groups
+prefixes <- sub("_G\\d+$", "", names(pr2_silva_consensus))
+pr2_silva_consensus <- split(pr2_silva_consensus, prefixes) |> 
+  map(bind_rows)
+
+# Make a consensus between thge taxonomies of the ASVs repeated present in more then one group for the same study
+pr2_silva_consensus <- map(pr2_silva_consensus, manage_repeated_ASV) |> 
+  map(~ select(.x, ASV_ID,	pr2_dada2_taxonomy,	pr2_dada2_confidence,	pr2_dada2_allConfidences,
+                silva_dada2_taxonomy, silva_dada2_confidence,	silva_dada2_allConfidences,
+                consensus_dada2_taxonomy,	consensus_dada2_confidence,	consensus_db))
+
+
+#Export the tables to output/final_files/per_study
+
+## Export the consensus taxonomy per study
+walk2(.x=pr2_silva_consensus,
+      .y=prefixes,
+      .f= ~ write_tsv(.x,
+                      file=str_c("output/final_files/per_study/", .y, "/",
+                                 "taxonomy.tsv"), append=FALSE)
+      )
+
+if (conflicts=="yes"){  
+  ## Export the domain conflicts
+  domain_conflicts_per_study <- map(pr2_silva_consensus, domain_conflict)
+  
+  walk2(.x=domain_conflicts_per_study,
+        .y=prefixes,
+        .f= ~ write_tsv(.x,
+                        file=str_c("output/final_files/per_study/", .y, "/",
+                                   "domain_conflicts.tsv"), append=FALSE)
+  )
+}
 
 
 
-# Regroup pr2 and silva taxonomies in one table for each project ----
+##### Aggregate taxonomy - one table for all the studies ----
+############################################################################################
+# The following code part generates and exports one aggregated consensus taxonomy table.
+# It only runs if "consensus" or "both" were chosen as export option for main.sh
+#
+# Input:
+# pr2_silva_consensus list of tables from consensus_taxo.R script
+#
+# Output:
+# One aggregated consensus taxonomic table
+#
+#Columns of the final table:
+#ASV_ID: all the ASV IDs, written only once
+#Studies: column listing all the studies where the ASV is found
+#consensus_taxo: consensus of all consensus_dada2_taxonomy for the ASV (shortest)
+#consensus_conf: consensus of all consensus_dada2_confidence for the ASV (smallest)
+#consensus_db: reference database used for the consensus_dada2_taxonomy kept (silva or pr2)
+#
+############################################################################################
 
-#Formatted tables for each projects for silva and pr2
-pr2_taxonomic_tables_formatted <- map(pr2_taxonomic_tables, format_taxo_table_pr2)
-silva_taxonomic_tables_formatted <- map(silva_taxonomic_tables, format_taxo_table_silva)
+# When an ASV has different taxonomies in different studies, we keep the shortest one.
+# We expect small differences bc they are due to non exact reproducibility in dada2
 
+# binded_tables was made before regrouping  
 
-#Create the list of merged taxonomies for each projects and rename them
-pr2_silva_joined <-  map2(.x= pr2_taxonomic_tables_formatted, 
-                          .y= silva_taxonomic_tables_formatted,
-                          .f= ~ full_join(.x, .y, by="ASV_ID")) |>
-                     set_names( paste0("joined_", projects_list))
-
-#Above:
-#pr2_silva_joined is a list
-#each element is a table where lines are ASV_ID and columns are pr2 and silva taxonomy and confidence
-##############################
-
-
-## Get conflict info on the domain level ----
-#Table listing the ASVs for which pr2 and silva gave different domains
-#(and the domain assignated with pr2 and silva)
-domain_conflicts_per_projects <- map(pr2_silva_joined, domain_conflict) |> 
-  set_names(paste0("domain_conflicts_", projects_list))
-
-
-
-
-# Add the consensus taxonomy on the joined taxonomic tables ----
-#We now have pr2, silva and consensus (confidence consensus only for the most precise taxonomic level kept)
-pr2_silva_consensus <- map(pr2_silva_joined, .f=make_consensus_taxo)
-
-
-
+# Taxonomy table with the consensus taxonomy for all the projects
+aggregated_consensus_taxonomy <- manage_repeated_ASV(binded_tables) |> 
+  select(ASV_ID, Studies, consensus_dada2_taxonomy, 
+          consensus_dada2_confidence, consensus_db)
+  
+  
+## Export aggregated consensus taxonomy table ----
+write_tsv(aggregated_consensus_taxonomy,
+          file="output/final_files/aggregated/taxonomy.tsv",
+          append=FALSE)

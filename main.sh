@@ -3,13 +3,26 @@
 ############################################################
 # Help                                                     
 ############################################################
-Help()
-{
-   # Display Help
-   echo "Help for the pipeline running fetchngs and ampliseq"
-   echo "options:"
-   echo "-h     Print this Help."
-   echo "-m     Name of the metadata.tsv file for ampliseq. OPTIONAL "
+Help() {
+  # Display Help
+  echo "Help for the meta-workflow"
+  echo -e "\nOptions:\n"
+  echo -e "-h        Print this Help.\n"
+  echo -e "-a        Path to a file listing the studies you want to analyse (one per line).
+          If there are other studies, they will be ignored
+          even if their outputs have been deleted from the working directory but not their input.
+          Can be used when you have already successfully ran the workflow on some studies and deleted their outputs
+          than added some studies you also want to run (without running the other ones again).\n"
+  echo -e "-c        Use -c \"yes\" if you want to export the tables of domain conflicts (domain_conflicts.tsv) for every study. Default is \"no\".\n"
+}
+
+
+############################################################
+# Usage function
+############################################################
+Usage() {
+  echo -e "Usage:\n sbatch $0 -a \"add_new_studies.txt\" -c \"yes\" "
+  echo -e "\nTo print the help section:\n bash $0 -h"
 }
 
 
@@ -17,44 +30,127 @@ Help()
 #Options#
 #########
 
-while getopts ":hm:" OPTION
+#Default values
+add_studies="tmp/studies_list.txt"
+conflicts="no"
+
+while getopts ":ha:c:" OPTION
 do
   case $OPTION in
   h)
     Help
+    Usage
+    exit 0
     ;;
-  m) #Optional
-    metadata_ampliseq=$OPTARG
+  a) #Added studies list to run only these
+    add_studies=$OPTARG
+    ;;
+  c) #Export taxonomy and/or domain conflicts tables
+    conflicts=$OPTARG
     ;;
   \?)
-    echo "Invalid option"
+    echo "Invalid option: -$OPTARG."
+    Usage
+    exit 1
+    ;;
+  :)
+  	echo "Option -$OPTARG requires an argument."
+    Usage
     exit 1
     ;;
   esac
 done
 
+
 #Preparation
 [ ! -d "tmp" ] && mkdir tmp
+[ ! -d "output" ] && mkdir output
+
+export add_studies="$add_studies"
+export conflicts="$conflicts"
+
+
+########################################################
+# Gets the list of all studies, if none given
+########################################################
+
+if [ $add_studies != "tmp/studies_list.txt" ] ; then
+
+  if [ -f $add_studies ]; then
+
+    echo "Running fetchngs only for the project(s) listed in the file ${add_studies}:"
+    cat ${add_studies}
+
+  else
+
+    echo "$add_studies file doesn't exist"
+    exit 0
+
+  fi
+
+else
+  
+  ls -1 -d input/*/ | sort | cut -f2 -d'/' > tmp/studies_list.txt
+  echo "The file tmp/studies_list.txt lists the studies considered."
+  cat tmp/studies_list.txt
+  echo "Running fetchngs for every study that has (at least one) samplesheet in input/<STUDY> and no fetchngs output yet."
+
+fi
+
+
+########################################################
+# Make the input samplesheets of the jedi workflow - one per group inside each study
+########################################################
+
+while IFS= read -r study; do
+
+  nb_group=$(ls input/${study}/params_ampliseq_*.yaml | wc -l)
+
+  for ((i = 1; i <= nb_group; i++)); do
+    awk -v gr="$i" -F '\t' '
+    $14 ~ gr { print $4 }' "input/${study}/ena_run_metadata.tsv" > "input/${study}/samplesheet_G${i}.tsv"
+  done 
+
+done < $add_studies
+
 
 
 ########################################################
 #Run nf-core-fetchngs
 ########################################################
 
-sbatch scripts/run_fetchngs.sh
+sbatch --wait scripts/run_fetchngs.sh ${add_studies}
 
+#Re-run fetchngs with option -resume for projects that had en error 
+FILE=tmp/resume_fetchngs.tsv
 
-########################################################
-# Run ampliseq
-########################################################
-
-
-sbatch scripts/run_ampliseq.sh
-
-#Re-run ampliseq with option -resume for projects that had en error 
-FILE=tmp/ampliseq_projectsTOresume.tsv
-
-if [[ -f "$FILE" &&  $(wc -l < "$FILE") -gt 1 ]]; then
-  sbatch scripts/resume_ampliseq.sh
+if [[ -f "$FILE" &&  $(wc -l < "$FILE") -gt 0 ]]; then
+  sbatch --wait scripts/resume_fetchngs.sh 
 fi
 
+########################################################
+# Run nf-core ampliseq
+########################################################
+
+sbatch  --wait scripts/run_ampliseq.sh ${add_studies}
+
+#Re-run ampliseq with option -resume for projects that had en error 
+FILE=./tmp/resume_ampliseq.tsv
+
+if [[ -f "$FILE" &&  $(wc -l < "$FILE") -gt 0 ]]; then
+  sbatch --wait scripts/resume_ampliseq.sh
+fi
+
+
+########################################################
+# Make the output files
+########################################################
+
+if [[ ! -f "tmp/resume_fetchngs.tsv" && ! -f "tmp/resume_ampliseq.tsv" ]]; then
+
+  # Regroup the (eventual) groups of the studies
+  sbatch --wait scripts/regroup.sh ${add_studies}
+
+  # Aggregate outputs per studies
+  sbatch scripts/aggregate_outputs.sh
+fi
