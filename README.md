@@ -10,12 +10,8 @@ Type of data considered:
 
 - Paired end sequencing
 
-
-<figure>
-  <p align="center">
-  <img src="doc/meta-workflow.excalidraw.png" alt="Meta-workflow flowchart" />
-</figure>
-_Schematic flowchart_
+![Meta-workflow flowchart](doc/meta-workflow.excalidraw.png)  
+ 
 
 ## Overview of the steps
 
@@ -82,14 +78,14 @@ To place in the folder **input**:
   - Notes: if the study was discarded and why. Other relevant information.
   
 - **param.config**:
-  Optionnal, personnalized configuration file for nextflow  
+  Personnalized configuration file for nextflow  
 
 #### Inputs per study 
 
-They must correspond to the outputs of the linked [metadata workflow](https://github.com/JEDI-atlas/jedi_metadata) and be placed in **input/<study_ID>**:   
+These inputs correspond to the outputs of the linked [metadata workflow](https://github.com/JEDI-atlas/jedi_metadata) and must keep the same structure; one directory per study **input/<study_ID>**:   
 
-- **ena_run_metadata.tsv**
-- **ena_sample_metadata.tsv** (optional)
+- **run_metadata.tsv**
+- **sample_metadata.tsv** (optional)
 - **params_ampliseq_Gi.yaml**:  
   As many files as there are groups, i being the group number.
 
@@ -173,6 +169,9 @@ In the ABIMS cluster:
 - Get the metadata you want to analyse from the [JEDI-metadata repository](https://github.com/JEDI-atlas/jedi_metadata) (or run it first on new studies). These metadata must be placed in a folder "input", so that the structure is as described in the **Inputs** section.  
 - Run the command line ```sbatch main.sh```  
 
+If some fetchngs or ampliseq runs fail, you can correct the problem and run the workflow with the same command line as before, the failed runs will be resumed using the -resume option of nf-core pipelines.  
+
+When you run the workflow more than once, the pipelines (fetchngs and ampliseq) will not run again for the studies if the output folders have not been moved, deleted or renamed. If the input folders are found but not the output ones, the studies will go through the pipelines again. Use the option -a to select the studies that still need to be analyse.  
 
 
 ## Dependencies

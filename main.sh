@@ -146,10 +146,11 @@ fi
 # Make the output files
 ########################################################
 
-# Regroup the (eventual) groups of the studies
-sbatch --wait scripts/regroup.sh ${add_studies}
-
-# Aggregate outputs per studies
 if [[ ! -f "tmp/resume_fetchngs.tsv" && ! -f "tmp/resume_ampliseq.tsv" ]]; then
+
+  # Regroup the (eventual) groups of the studies
+  sbatch --wait scripts/regroup.sh ${add_studies}
+
+  # Aggregate outputs per studies
   sbatch scripts/aggregate_outputs.sh
 fi
