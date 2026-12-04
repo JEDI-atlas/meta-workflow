@@ -10,8 +10,12 @@ Type of data considered:
 
 - Paired end sequencing
 
-![Meta-workflow flowchart](doc/meta-workflow.excalidraw.png)  
-Schematic representation of the meta-workflow  
+<p align="center">
+    <img src="doc/meta-workflow.excalidraw.png" alt="Meta-workflow flowchart">
+    <br>
+    <em>Schematic representation of the meta-workflow</em>
+</p>
+
 
 ## Overview of the steps
 
@@ -156,8 +160,8 @@ The same tables as listed above, except:
   - consensus_conf: consensus of all the consensus confidences for the ASV (smallest)
   - consensus_db: corresponding to the consensus taxonomy kept (SILVA, PR2 or -)
 
-    **Rules for the aggregated consensus taxonomy**:  
-    When an ASV is present in more than one bio-project, there can be (small) differences in dada2 taxonomic assignation between projects due to "[an element of randomness in the naive Bayesian classifier method that comes from selecting the subsamples of the sequence over which boot strapping assignment is performed"](https://github.com/benjjneb/dada2/issues/1115) and which isn't fixed by setting a seed. Thus, when the taxonomies differ, the shortest one (i.e. with the fewest number of taxonomic level assigned) is kept as consensus over the projects. When the taxonomies are identical but the confidences differ, the smallest confidence value is kept.  
+  **Rules for the aggregated consensus taxonomy**:  
+  When an ASV is present in more than one bio-project, there can be (small) differences in dada2 taxonomic assignation between projects due to "[an element of randomness in the naive Bayesian classifier method that comes from selecting the subsamples of the sequence over which boot strapping assignment is performed"](https://github.com/benjjneb/dada2/issues/1115) and which isn't fixed by setting a seed. Thus, when the taxonomies differ, the shortest one (i.e. with the fewest number of taxonomic level assigned) is kept as consensus over the projects. When the taxonomies are identical but the confidences differ, the smallest confidence value is kept.  
 
 
 
